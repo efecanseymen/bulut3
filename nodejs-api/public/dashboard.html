@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Model performans karsilastirmasi, veri seti istatistikleri ve AWS servis durumu dashboard'u">
+    <title>Dashboard - BP3 Ev Fiyat Tahmini</title>
+    <link rel="stylesheet" href="/css/style.css">
+    <style>
+        .dashboard-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 24px;
+            margin-bottom: 32px;
+        }
+        .dashboard-grid.full {
+            grid-template-columns: 1fr;
+        }
+        .chart-placeholder {
+            height: 200px;
+            background: linear-gradient(135deg, rgba(99,102,241,0.05), rgba(139,92,246,0.05));
+            border: 1px dashed var(--border-color);
+            border-radius: var(--radius-md);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--text-muted);
+            font-size: 0.85rem;
+        }
+        .feature-list {
+            list-style: none;
+        }
+        .feature-list li {
+            padding: 10px 14px;
+            background: var(--bg-glass);
+            border-radius: var(--radius-sm);
+            margin-bottom: 6px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 0.85rem;
+            border: 1px solid var(--border-color);
+        }
+        .feature-list li .fname {
+            font-weight: 600;
+            color: var(--text-primary);
+            font-family: 'JetBrains Mono', monospace;
+        }
+        .feature-list li .fdesc {
+            color: var(--text-muted);
+            font-size: 0.8rem;
+        }
+        .architecture-diagram {
+            padding: 24px;
+            background: var(--bg-glass);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-md);
+            text-align: center;
+            margin-top: 16px;
+        }
+        .arch-flow {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 12px;
+            flex-wrap: wrap;
+            margin: 16px 0;
+        }
+        .arch-box {
+            padding: 12px 20px;
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-sm);
+            font-size: 0.8rem;
+            font-weight: 600;
+        }
+        .arch-box.highlight {
+            border-color: var(--accent-primary);
+            background: rgba(99,102,241,0.1);
+            color: #a5b4fc;
+        }
+        .arch-arrow {
+            color: var(--text-muted);
+            font-size: 1.2rem;
+        }
+        .stat-row {
+            display: flex;
+            justify-content: space-between;
+            padding: 8px 0;
+            border-bottom: 1px solid var(--border-color);
+            font-size: 0.85rem;
+        }
+        .stat-row:last-child { border-bottom: none; }
+        .stat-row .stat-key { color: var(--text-muted); }
+        .stat-row .stat-val { 
+            font-weight: 600; 
+            font-family: 'JetBrains Mono', monospace; 
+            color: var(--text-primary);
+        }
+    </style>
+</head>
+<body>
+
+    <!-- ==================== NAVBAR ==================== -->
+    <nav class="navbar">
+        <div class="container">
+            <a href="/" class="navbar-brand">
+                <div class="logo-icon">&#127968;</div>
+                <div>
+                    <h1>BP3 Housing</h1>
+                    <span>Bulut Bilisim Projesi</span>
+                </div>
+            </a>
+            <ul class="nav-links">
+                <li><a href="/">Tahmin</a></li>
+                <li><a href="/dashboard" class="active">Dashboard</a></li>
+            </ul>
+        </div>
+    </nav>
+
+    <!-- ==================== HERO ==================== -->
+    <section class="hero" style="padding: 48px 0 32px;">
+        <div class="container">
+            <h2>Proje Dashboard</h2>
+            <p>Model performansi, veri seti istatistikleri ve sistem mimarisi</p>
+        </div>
+    </section>
+
+    <!-- ==================== MAIN CONTENT ==================== -->
+    <main class="container">
+
+        <!-- Üst Metrikler -->
+        <div class="metric-grid" style="grid-template-columns: repeat(4, 1fr); margin-bottom: 32px;">
+            <div class="metric-card primary">
+                <div class="metric-value">6</div>
+                <div class="metric-label">Toplam Model</div>
+            </div>
+            <div class="metric-card">
+                <div class="metric-value" style="color: var(--success);">84.5%</div>
+                <div class="metric-label">En Iyi R&sup2;</div>
+            </div>
+            <div class="metric-card">
+                <div class="metric-value" style="color: var(--info);">20,640</div>
+                <div class="metric-label">Veri Kaydi</div>
+            </div>
+            <div class="metric-card">
+                <div class="metric-value" style="color: var(--warning);">5</div>
+                <div class="metric-label">Programlama Dili</div>
+            </div>
+        </div>
+
+        <!-- Model Karşılaştırma (Tam genişlik) -->
+        <div class="card" style="margin-bottom: 24px;">
+            <div class="card-header">
+                <div class="icon green">&#128200;</div>
+                <div>
+                    <h3>Model Performans Karsilastirmasi</h3>
+                    <p>Python (Scikit-learn, TensorFlow) vs Java (Weka)</p>
+                </div>
+            </div>
+
+            <table class="model-table">
+                <thead>
+                    <tr>
+                        <th>Model</th>
+                        <th>R&sup2; Skoru</th>
+                        <th>MAE</th>
+                        <th>RMSE</th>
+                        <th>MAE ($)</th>
+                        <th>Platform</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td><span class="model-name">Gradient Boosting</span> <span class="best-badge">SAMPIYON</span></td>
+                        <td>0.8457</td>
+                        <td>0.2970</td>
+                        <td>0.4497</td>
+                        <td>$29,699</td>
+                        <td><span class="platform-badge python">Python</span></td>
+                    </tr>
+                    <tr>
+                        <td><span class="model-name">Random Forest</span></td>
+                        <td>0.8124</td>
+                        <td>0.3199</td>
+                        <td>0.4958</td>
+                        <td>$31,994</td>
+                        <td><span class="platform-badge python">Python</span></td>
+                    </tr>
+                    <tr>
+                        <td><span class="model-name">Weka REPTree</span></td>
+                        <td>0.7674</td>
+                        <td>0.3751</td>
+                        <td>0.5522</td>
+                        <td>$37,510</td>
+                        <td><span class="platform-badge java">Java</span></td>
+                    </tr>
+                    <tr>
+                        <td><span class="model-name">Weka M5P (Model Tree)</span></td>
+                        <td>0.7520</td>
+                        <td>0.3458</td>
+                        <td>0.5089</td>
+                        <td>$34,580</td>
+                        <td><span class="platform-badge java">Java</span></td>
+                    </tr>
+                    <tr>
+                        <td><span class="model-name">Linear Regression</span></td>
+                        <td>0.6521</td>
+                        <td>0.4859</td>
+                        <td>0.6752</td>
+                        <td>$48,588</td>
+                        <td><span class="platform-badge python">Python</span></td>
+                    </tr>
+                    <tr>
+                        <td><span class="model-name">Weka Linear Regression</span></td>
+                        <td>0.6382</td>
+                        <td>0.4978</td>
+                        <td>0.6889</td>
+                        <td>$49,780</td>
+                        <td><span class="platform-badge java">Java</span></td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <div class="dashboard-grid">
+            <!-- Veri Seti Bilgileri -->
+            <div class="card">
+                <div class="card-header">
+                    <div class="icon blue">&#128206;</div>
+                    <div>
+                        <h3>Veri Seti Bilgileri</h3>
+                        <p>California Housing Dataset</p>
+                    </div>
+                </div>
+
+                <div class="stat-row">
+                    <span class="stat-key">Kaynak</span>
+                    <span class="stat-val">1990 ABD Nufus Sayimi</span>
+                </div>
+                <div class="stat-row">
+                    <span class="stat-key">Toplam Kayit</span>
+                    <span class="stat-val">20,640</span>
+                </div>
+                <div class="stat-row">
+                    <span class="stat-key">Egitim Seti</span>
+                    <span class="stat-val">16,512 (%80)</span>
+                </div>
+                <div class="stat-row">
+                    <span class="stat-key">Test Seti</span>
+                    <span class="stat-val">4,128 (%20)</span>
+                </div>
+                <div class="stat-row">
+                    <span class="stat-key">Ham Ozellik</span>
+                    <span class="stat-val">8</span>
+                </div>
+                <div class="stat-row">
+                    <span class="stat-key">Turetilmis Ozellik</span>
+                    <span class="stat-val">4</span>
+                </div>
+                <div class="stat-row">
+                    <span class="stat-key">Toplam Ozellik</span>
+                    <span class="stat-val">12</span>
+                </div>
+                <div class="stat-row">
+                    <span class="stat-key">Hedef Degisken</span>
+                    <span class="stat-val">MedHouseVal</span>
+                </div>
+            </div>
+
+            <!-- Özellik Listesi -->
+            <div class="card">
+                <div class="card-header">
+                    <div class="icon purple">&#128269;</div>
+                    <div>
+                        <h3>Ozellik Aciklamalari</h3>
+                        <p>Model girdileri</p>
+                    </div>
+                </div>
+
+                <ul class="feature-list">
+                    <li><span class="fname">MedInc</span> <span class="fdesc">Medyan gelir (x$10K)</span></li>
+                    <li><span class="fname">HouseAge</span> <span class="fdesc">Ev yasi (yil)</span></li>
+                    <li><span class="fname">AveRooms</span> <span class="fdesc">Ort. oda sayisi</span></li>
+                    <li><span class="fname">AveBedrms</span> <span class="fdesc">Ort. yatak odasi</span></li>
+                    <li><span class="fname">Population</span> <span class="fdesc">Bolge nufusu</span></li>
+                    <li><span class="fname">AveOccup</span> <span class="fdesc">Hane buyuklugu</span></li>
+                    <li><span class="fname">Latitude</span> <span class="fdesc">Enlem</span></li>
+                    <li><span class="fname">Longitude</span> <span class="fdesc">Boylam</span></li>
+                    <li style="background: rgba(99,102,241,0.08);"><span class="fname">BedroomRatio</span> <span class="fdesc">Turetilmis</span></li>
+                    <li style="background: rgba(99,102,241,0.08);"><span class="fname">RoomsPerPerson</span> <span class="fdesc">Turetilmis</span></li>
+                    <li style="background: rgba(99,102,241,0.08);"><span class="fname">PopulationLog</span> <span class="fdesc">Turetilmis</span></li>
+                    <li style="background: rgba(99,102,241,0.08);"><span class="fname">DistToSF</span> <span class="fdesc">Turetilmis</span></li>
+                </ul>
+            </div>
+        </div>
+
+        <!-- Sistem Mimarisi -->
+        <div class="card" style="margin-bottom: 32px;">
+            <div class="card-header">
+                <div class="icon amber">&#9889;</div>
+                <div>
+                    <h3>Sistem Mimarisi</h3>
+                    <p>Bulut bilisim proje akisi</p>
+                </div>
+            </div>
+
+            <div class="architecture-diagram">
+                <div class="arch-flow">
+                    <div class="arch-box">&#127760; Web Arayuzu<br><small>HTML/CSS/JS</small></div>
+                    <div class="arch-arrow">&#10132;</div>
+                    <div class="arch-box highlight">&#9881;&#65039; Node.js API<br><small>Express.js</small></div>
+                    <div class="arch-arrow">&#10132;</div>
+                    <div class="arch-box">&#9729;&#65039; AWS Lambda<br><small>Serverless</small></div>
+                    <div class="arch-arrow">&#10132;</div>
+                    <div class="arch-box">&#128230; AWS S3<br><small>Model Depolama</small></div>
+                </div>
+                <div class="arch-flow" style="margin-top: 20px;">
+                    <div class="arch-box">&#128013; Python ML<br><small>Scikit-learn + TF</small></div>
+                    <div class="arch-arrow">&#10132;</div>
+                    <div class="arch-box highlight">&#129504; Gradient Boosting<br><small>R&sup2; = 0.845</small></div>
+                    <div class="arch-arrow">&#10132;</div>
+                    <div class="arch-box">&#9749; Java Weka<br><small>M5P Model Tree</small></div>
+                    <div class="arch-arrow">&#10132;</div>
+                    <div class="arch-box">&#128202; Karsilastirma<br><small>Python vs Java</small></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Teknoloji Yığını -->
+        <div class="card">
+            <div class="card-header">
+                <div class="icon blue">&#128187;</div>
+                <div>
+                    <h3>Kullanilan Teknolojiler</h3>
+                    <p>Proje teknoloji yigini</p>
+                </div>
+            </div>
+
+            <div class="dashboard-grid" style="margin-bottom: 0; gap: 12px;">
+                <div>
+                    <h4 style="font-size: 0.8rem; color: var(--text-muted); margin-bottom: 8px;">BACKEND & ML</h4>
+                    <div class="stat-row"><span class="stat-key">Python 3.13</span><span class="stat-val">ML Pipeline</span></div>
+                    <div class="stat-row"><span class="stat-key">Scikit-learn</span><span class="stat-val">Klasik ML</span></div>
+                    <div class="stat-row"><span class="stat-key">TensorFlow/Keras</span><span class="stat-val">Deep Learning</span></div>
+                    <div class="stat-row"><span class="stat-key">Java 8 / Weka 3.6</span><span class="stat-val">Alternatif ML</span></div>
+                    <div class="stat-row"><span class="stat-key">Node.js 24</span><span class="stat-val">REST API</span></div>
+                </div>
+                <div>
+                    <h4 style="font-size: 0.8rem; color: var(--text-muted); margin-bottom: 8px;">CLOUD & FRONTEND</h4>
+                    <div class="stat-row"><span class="stat-key">AWS S3</span><span class="stat-val">Dosya Depolama</span></div>
+                    <div class="stat-row"><span class="stat-key">AWS Lambda</span><span class="stat-val">Serverless API</span></div>
+                    <div class="stat-row"><span class="stat-key">Express.js</span><span class="stat-val">Web Framework</span></div>
+                    <div class="stat-row"><span class="stat-key">HTML/CSS/JS</span><span class="stat-val">Frontend</span></div>
+                    <div class="stat-row"><span class="stat-key">PHP</span><span class="stat-val">Admin Panel</span></div>
+                </div>
+            </div>
+        </div>
+
+    </main>
+
+    <!-- ==================== FOOTER ==================== -->
+    <footer class="footer">
+        <div class="container">
+            <p>BP3 - Bulut Bilisim Projesi &copy; 2026</p>
+            <div class="tech-stack">
+                <span class="tech-badge">Python / Scikit-learn</span>
+                <span class="tech-badge">TensorFlow / Keras</span>
+                <span class="tech-badge">Java / Weka</span>
+                <span class="tech-badge">Node.js / Express</span>
+                <span class="tech-badge">AWS S3 + Lambda</span>
+            </div>
+        </div>
+    </footer>
+
+</body>
+</html>

@@ -1,0 +1,25 @@
+# Veri İşleme
+pandas==2.2.3
+numpy==2.2.6
+
+# Makine Öğrenmesi
+scikit-learn==1.6.1
+
+# Derin Öğrenme
+tensorflow==2.19.0
+
+# Model Kaydetme
+joblib==1.5.1
+
+# Görselleştirme
+matplotlib==3.10.3
+seaborn==0.13.2
+
+# AWS SDK
+boto3==1.38.24
+
+# MongoDB
+pymongo==4.12.1
+
+# Utility
+python-dotenv==1.1.0

@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="BP3 Admin Paneli - Sistem durumu, API istatistikleri ve AWS servis yonetimi">
+    <title>Admin Panel - BP3 Ev Fiyat Tahmini</title>
+    <link rel="stylesheet" href="/css/style.css">
+    <style>
+        .admin-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 24px;
+            margin-bottom: 32px;
+        }
+        .log-box {
+            background: #0d1117;
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-md);
+            padding: 16px;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.78rem;
+            line-height: 1.7;
+            color: #8b949e;
+            max-height: 300px;
+            overflow-y: auto;
+        }
+        .log-box .log-time { color: var(--text-muted); }
+        .log-box .log-ok { color: var(--success); }
+        .log-box .log-warn { color: var(--warning); }
+        .log-box .log-err { color: var(--error); }
+        .log-box .log-info { color: var(--info); }
+        .s3-file-list {
+            list-style: none;
+        }
+        .s3-file-list li {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px 14px;
+            background: var(--bg-glass);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-sm);
+            margin-bottom: 6px;
+            font-size: 0.85rem;
+        }
+        .s3-file-list .fname {
+            font-family: 'JetBrains Mono', monospace;
+            font-weight: 600;
+            color: var(--text-primary);
+        }
+        .s3-file-list .fsize {
+            color: var(--text-muted);
+            font-size: 0.75rem;
+        }
+        .action-btn-group {
+            display: flex;
+            gap: 12px;
+            flex-wrap: wrap;
+            margin-top: 16px;
+        }
+        .health-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 12px 0;
+            border-bottom: 1px solid var(--border-color);
+        }
+        .health-item:last-child { border-bottom: none; }
+        .health-status {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-weight: 600;
+            font-size: 0.85rem;
+        }
+        .health-status.ok { color: var(--success); }
+        .health-status.warn { color: var(--warning); }
+        .health-status.err { color: var(--error); }
+    </style>
+</head>
+<body>
+
+    <!-- NAVBAR -->
+    <nav class="navbar">
+        <div class="container">
+            <a href="/" class="navbar-brand">
+                <div class="logo-icon">&#127968;</div>
+                <div>
+                    <h1>BP3 Housing</h1>
+                    <span>Admin Panel</span>
+                </div>
+            </a>
+            <ul class="nav-links">
+                <li><a href="/">Tahmin</a></li>
+                <li><a href="/dashboard">Dashboard</a></li>
+                <li><a href="/admin" class="active">Admin</a></li>
+            </ul>
+        </div>
+    </nav>
+
+    <!-- HERO -->
+    <section class="hero" style="padding: 48px 0 32px;">
+        <div class="container">
+            <h2>Admin Paneli</h2>
+            <p>Sistem durumu, AWS servisleri ve API yonetimi</p>
+        </div>
+    </section>
+
+    <main class="container">
+
+        <!-- Üst Metrikler -->
+        <div class="metric-grid" style="grid-template-columns: repeat(4, 1fr); margin-bottom: 32px;">
+            <div class="metric-card primary">
+                <div class="metric-value" id="adminApiStatus">&#10003;</div>
+                <div class="metric-label">API Durumu</div>
+            </div>
+            <div class="metric-card">
+                <div class="metric-value" id="adminS3Status" style="color: var(--warning);">?</div>
+                <div class="metric-label">S3 Baglanti</div>
+            </div>
+            <div class="metric-card">
+                <div class="metric-value" id="adminLambdaStatus" style="color: var(--warning);">?</div>
+                <div class="metric-label">Lambda</div>
+            </div>
+            <div class="metric-card">
+                <div class="metric-value" id="adminS3FileCount" style="color: var(--info);">-</div>
+                <div class="metric-label">S3 Dosya</div>
+            </div>
+        </div>
+
+        <div class="admin-grid">
+
+            <!-- Sistem Sağlığı -->
+            <div class="card">
+                <div class="card-header">
+                    <div class="icon green">&#9889;</div>
+                    <div>
+                        <h3>Sistem Sagligi</h3>
+                        <p>Servis kontrol paneli</p>
+                    </div>
+                </div>
+
+                <div id="healthChecks">
+                    <div class="health-item">
+                        <span>Node.js API Server</span>
+                        <span class="health-status ok" id="healthApi">&#9679; Aktif</span>
+                    </div>
+                    <div class="health-item">
+                        <span>Python ML Model</span>
+                        <span class="health-status ok" id="healthModel">&#9679; Yuklu</span>
+                    </div>
+                    <div class="health-item">
+                        <span>AWS S3 Bucket</span>
+                        <span class="health-status warn" id="healthS3">&#9679; Kontrol ediliyor...</span>
+                    </div>
+                    <div class="health-item">
+                        <span>AWS Lambda</span>
+                        <span class="health-status warn" id="healthLambda">&#9679; Kontrol ediliyor...</span>
+                    </div>
+                    <div class="health-item">
+                        <span>Java/Weka Service</span>
+                        <span class="health-status ok" id="healthWeka">&#9679; Modeller egitildi</span>
+                    </div>
+                </div>
+
+                <div class="action-btn-group">
+                    <button class="btn btn-secondary" onclick="refreshStatus()">&#128260; Yenile</button>
+                    <button class="btn btn-secondary" onclick="uploadModels()">&#128228; S3'e Yukle</button>
+                </div>
+            </div>
+
+            <!-- S3 Dosyaları -->
+            <div class="card">
+                <div class="card-header">
+                    <div class="icon amber">&#128230;</div>
+                    <div>
+                        <h3>S3 Bucket Dosyalari</h3>
+                        <p id="s3BucketName">bp3-ml-models</p>
+                    </div>
+                </div>
+
+                <ul class="s3-file-list" id="s3FileList">
+                    <li><span class="fname">Yukleniyor...</span></li>
+                </ul>
+            </div>
+        </div>
+
+        <!-- Model Performans Raporu -->
+        <div class="card" style="margin-bottom: 24px;">
+            <div class="card-header">
+                <div class="icon purple">&#128202;</div>
+                <div>
+                    <h3>Model Performans Raporu</h3>
+                    <p>Tum platformlar - otomatik olusturulan rapor</p>
+                </div>
+            </div>
+
+            <div id="modelReport">
+                <table class="model-table">
+                    <thead>
+                        <tr>
+                            <th>Model</th>
+                            <th>R² Skoru</th>
+                            <th>MAE ($)</th>
+                            <th>RMSE ($)</th>
+                            <th>Platform</th>
+                            <th>Durum</th>
+                        </tr>
+                    </thead>
+                    <tbody id="adminModelTable"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Sistem Logu -->
+        <div class="card">
+            <div class="card-header">
+                <div class="icon blue">&#128221;</div>
+                <div>
+                    <h3>Sistem Logu</h3>
+                    <p>Son islemler</p>
+                </div>
+            </div>
+            <div class="log-box" id="systemLog">
+                <div><span class="log-time">[sistem]</span> <span class="log-info">Admin paneli yukleniyor...</span></div>
+            </div>
+        </div>
+
+    </main>
+
+    <footer class="footer">
+        <div class="container">
+            <p>BP3 - Bulut Bilisim Projesi - Admin Panel &copy; 2026</p>
+        </div>
+    </footer>
+
+    <script>
+        const API = '';
+
+        // Sayfa yüklendiğinde
+        document.addEventListener('DOMContentLoaded', () => {
+            refreshStatus();
+            loadModels();
+        });
+
+        // Durum yenile
+        async function refreshStatus() {
+            addLog('Sistem durumu kontrol ediliyor...', 'info');
+            try {
+                const res = await fetch(`${API}/api/aws/status`);
+                const data = await res.json();
+
+                // S3
+                const s3Ok = data.s3 && data.s3.connected;
+                document.getElementById('adminS3Status').textContent = s3Ok ? '✓' : '✗';
+                document.getElementById('adminS3Status').style.color = s3Ok ? 'var(--success)' : 'var(--error)';
+                document.getElementById('healthS3').className = `health-status ${s3Ok ? 'ok' : 'err'}`;
+                document.getElementById('healthS3').innerHTML = `&#9679; ${s3Ok ? 'Bagli' : 'Baglanti yok'}`;
+
+                // Lambda
+                const lambdaOk = data.lambda && data.lambda.exists;
+                document.getElementById('adminLambdaStatus').textContent = lambdaOk ? '✓' : '—';
+                document.getElementById('adminLambdaStatus').style.color = lambdaOk ? 'var(--success)' : 'var(--warning)';
+                document.getElementById('healthLambda').className = `health-status ${lambdaOk ? 'ok' : 'warn'}`;
+                document.getElementById('healthLambda').innerHTML = `&#9679; ${lambdaOk ? 'Aktif' : 'Kurulmadi'}`;
+
+                // S3 dosyaları
+                const files = data.s3?.files || [];
+                document.getElementById('adminS3FileCount').textContent = files.length;
+                const list = document.getElementById('s3FileList');
+                if (files.length > 0) {
+                    list.innerHTML = files.map(f => `
+                        <li>
+                            <span class="fname">📄 ${f.key}</span>
+                            <span class="fsize">${f.sizeFormatted} | ${new Date(f.lastModified).toLocaleString('tr-TR')}</span>
+                        </li>
+                    `).join('');
+                } else {
+                    list.innerHTML = '<li><span class="fname">Dosya yok - "S3\'e Yukle" butonunu kullanin</span></li>';
+                }
+
+                addLog(`S3: ${s3Ok ? 'bagli' : 'baglanti yok'}, Lambda: ${lambdaOk ? 'aktif' : 'kurulmadi'}, Dosya: ${files.length}`, s3Ok ? 'ok' : 'warn');
+
+            } catch (e) {
+                addLog('AWS durum kontrolu basarisiz: ' + e.message, 'err');
+            }
+        }
+
+        // Modelleri yükle
+        async function loadModels() {
+            try {
+                const res = await fetch(`${API}/api/data/models/compare`);
+                const data = await res.json();
+                const tbody = document.getElementById('adminModelTable');
+                tbody.innerHTML = '';
+
+                if (data.all_models) {
+                    data.all_models.forEach((m, i) => {
+                        const isPython = m.platform?.includes('Python');
+                        const isBest = i === 0;
+                        tbody.innerHTML += `
+                            <tr>
+                                <td><span class="model-name">${m.model_name}</span>${isBest ? ' <span class="best-badge">EN IYI</span>' : ''}</td>
+                                <td>${(m.r2 || 0).toFixed(4)}</td>
+                                <td>$${(m.mae_dollars || 0).toLocaleString('en-US', {maximumFractionDigits: 0})}</td>
+                                <td>$${(m.rmse_dollars || 0).toLocaleString('en-US', {maximumFractionDigits: 0})}</td>
+                                <td><span class="platform-badge ${isPython ? 'python' : 'java'}">${isPython ? 'Python' : 'Java'}</span></td>
+                                <td style="color: var(--success);">&#9679; Egitildi</td>
+                            </tr>
+                        `;
+                    });
+                }
+                addLog(`${data.total_models_trained || 0} model raporu yuklendi`, 'ok');
+            } catch (e) {
+                addLog('Model raporu yuklenemedi: ' + e.message, 'warn');
+            }
+        }
+
+        // S3'e model yükle
+        async function uploadModels() {
+            addLog('S3 yukleme baslatiyor...', 'info');
+            try {
+                const res = await fetch(`${API}/api/aws/upload`, { method: 'POST', headers: {'Content-Type': 'application/json'} });
+                const data = await res.json();
+                addLog(`S3 yukleme tamamlandi: ${data.uploaded} basarili, ${data.failed} basarisiz`, data.failed > 0 ? 'warn' : 'ok');
+                refreshStatus();
+            } catch (e) {
+                addLog('S3 yukleme hatasi: ' + e.message, 'err');
+            }
+        }
+
+        // Log ekle
+        function addLog(msg, type = 'info') {
+            const box = document.getElementById('systemLog');
+            const time = new Date().toLocaleTimeString('tr-TR');
+            box.innerHTML += `<div><span class="log-time">[${time}]</span> <span class="log-${type}">${msg}</span></div>`;
+            box.scrollTop = box.scrollHeight;
+        }
+    </script>
+</body>
+</html>

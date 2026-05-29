@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="California Housing veri seti ile makine ogrenmesi tabanli ev fiyat tahmini. AWS Lambda, Python Scikit-learn ve Java Weka ile bulut bilisim projesi.">
+    <title>BP3 - Akilli Ev Fiyat Tahmini | Bulut Bilisim Projesi</title>
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+
+    <!-- ==================== NAVBAR ==================== -->
+    <nav class="navbar" id="navbar">
+        <div class="container">
+            <a href="/" class="navbar-brand">
+                <div class="logo-icon">&#127968;</div>
+                <div>
+                    <h1>BP3 Housing</h1>
+                    <span>Bulut Bilisim Projesi</span>
+                </div>
+            </a>
+            <ul class="nav-links">
+                <li><a href="/" class="active">Tahmin</a></li>
+                <li><a href="/dashboard">Dashboard</a></li>
+            </ul>
+        </div>
+    </nav>
+
+    <!-- ==================== HERO ==================== -->
+    <section class="hero">
+        <div class="container">
+            <h2>Akilli Ev Fiyat Tahmini</h2>
+            <p>Makine ogrenmesi modelleriyle California bolgesindeki ev fiyatlarini tahmin edin. AWS Lambda + Python Scikit-learn + Java Weka</p>
+        </div>
+    </section>
+
+    <!-- ==================== STATUS BAR ==================== -->
+    <div class="container">
+        <div class="status-bar" id="statusBar">
+            <div class="status-badge">
+                <span class="status-dot active" id="dotApi"></span>
+                <span>API</span>
+            </div>
+            <div class="status-badge">
+                <span class="status-dot" id="dotS3"></span>
+                <span>AWS S3</span>
+            </div>
+            <div class="status-badge">
+                <span class="status-dot" id="dotLambda"></span>
+                <span>AWS Lambda</span>
+            </div>
+            <div class="status-badge">
+                <span class="status-dot active" id="dotModel"></span>
+                <span>ML Model</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== MAIN CONTENT ==================== -->
+    <main class="container">
+        <div class="main-grid">
+
+            <!-- ===== SOL: TAHMİN FORMU ===== -->
+            <div class="card" id="predictionCard">
+                <div class="card-header">
+                    <div class="icon purple">&#129504;</div>
+                    <div>
+                        <h3>Ev Fiyat Tahmini</h3>
+                        <p>Bolge ozelliklerini girin</p>
+                    </div>
+                </div>
+
+                <form id="predictForm">
+                    <!-- Medyan Gelir -->
+                    <div class="form-group">
+                        <label>Medyan Gelir <span class="hint">(x $10,000)</span></label>
+                        <div class="range-container">
+                            <input type="range" id="MedInc" name="MedInc" min="0.5" max="15" step="0.1" value="3.5">
+                            <span class="range-value" id="MedIncValue">3.5</span>
+                        </div>
+                    </div>
+
+                    <!-- Ev Yaşı -->
+                    <div class="form-group">
+                        <label>Ev Yasi <span class="hint">(yil)</span></label>
+                        <div class="range-container">
+                            <input type="range" id="HouseAge" name="HouseAge" min="1" max="52" step="1" value="25">
+                            <span class="range-value" id="HouseAgeValue">25</span>
+                        </div>
+                    </div>
+
+                    <div class="form-row">
+                        <!-- Ortalama Oda -->
+                        <div class="form-group">
+                            <label>Ort. Oda Sayisi</label>
+                            <input type="number" id="AveRooms" name="AveRooms" value="5.2" min="1" max="15" step="0.1">
+                        </div>
+
+                        <!-- Yatak Odası -->
+                        <div class="form-group">
+                            <label>Ort. Yatak Odasi</label>
+                            <input type="number" id="AveBedrms" name="AveBedrms" value="1.1" min="0.3" max="5" step="0.1">
+                        </div>
+                    </div>
+
+                    <div class="form-row">
+                        <!-- Nüfus -->
+                        <div class="form-group">
+                            <label>Bolge Nufusu</label>
+                            <input type="number" id="Population" name="Population" value="1200" min="3" max="35000" step="10">
+                        </div>
+
+                        <!-- Hane Büyüklüğü -->
+                        <div class="form-group">
+                            <label>Hane Buyuklugu</label>
+                            <input type="number" id="AveOccup" name="AveOccup" value="3.0" min="1" max="10" step="0.1">
+                        </div>
+                    </div>
+
+                    <div class="form-row">
+                        <!-- Enlem -->
+                        <div class="form-group">
+                            <label>Enlem <span class="hint">(Latitude)</span></label>
+                            <input type="number" id="Latitude" name="Latitude" value="37.50" min="32.5" max="42" step="0.01">
+                        </div>
+
+                        <!-- Boylam -->
+                        <div class="form-group">
+                            <label>Boylam <span class="hint">(Longitude)</span></label>
+                            <input type="number" id="Longitude" name="Longitude" value="-122.20" min="-124.5" max="-114" step="0.01">
+                        </div>
+                    </div>
+
+                    <button type="submit" class="btn btn-primary btn-full" id="predictBtn">
+                        &#9889; Fiyat Tahmini Yap
+                    </button>
+                </form>
+
+                <!-- Tahmin Sonucu -->
+                <div class="result-container" id="resultContainer">
+                    <div class="result-price">
+                        <div class="price-label">Tahmini Ev Fiyati</div>
+                        <div class="price-value" id="resultPrice">--</div>
+                        <div class="price-raw" id="resultRaw"></div>
+                    </div>
+
+                    <div class="result-details">
+                        <div class="result-detail-item">
+                            <div class="label">Model</div>
+                            <div class="value" id="resultModel">--</div>
+                        </div>
+                        <div class="result-detail-item">
+                            <div class="label">Kaynak</div>
+                            <div class="value" id="resultSource">--</div>
+                        </div>
+                        <div class="result-detail-item">
+                            <div class="label">Yatak Odasi Orani</div>
+                            <div class="value" id="resultBedroom">--</div>
+                        </div>
+                        <div class="result-detail-item">
+                            <div class="label">SF Uzaklik</div>
+                            <div class="value" id="resultDist">--</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ===== SAĞ: MODEL KARŞILAŞTIRMA ===== -->
+            <div>
+                <!-- Model Metrikleri -->
+                <div class="card" style="margin-bottom: 24px;">
+                    <div class="card-header">
+                        <div class="icon green">&#128202;</div>
+                        <div>
+                            <h3>Model Performansi</h3>
+                            <p>Python vs Java karsilastirma</p>
+                        </div>
+                    </div>
+
+                    <div class="metric-grid">
+                        <div class="metric-card primary">
+                            <div class="metric-value" id="metricModels">6</div>
+                            <div class="metric-label">Egitilen Model</div>
+                        </div>
+                        <div class="metric-card">
+                            <div class="metric-value" style="color: var(--success);" id="metricBestR2">0.845</div>
+                            <div class="metric-label">En Iyi R&sup2;</div>
+                        </div>
+                        <div class="metric-card">
+                            <div class="metric-value" style="color: var(--info);" id="metricRecords">20,640</div>
+                            <div class="metric-label">Veri Kaydi</div>
+                        </div>
+                    </div>
+
+                    <table class="model-table" id="modelTable">
+                        <thead>
+                            <tr>
+                                <th>Model</th>
+                                <th>R&sup2;</th>
+                                <th>MAE ($)</th>
+                                <th>Platform</th>
+                            </tr>
+                        </thead>
+                        <tbody id="modelTableBody">
+                            <!-- JavaScript ile doldurulacak -->
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- AWS Bilgileri -->
+                <div class="card">
+                    <div class="card-header">
+                        <div class="icon amber">&#9729;&#65039;</div>
+                        <div>
+                            <h3>AWS Servisleri</h3>
+                            <p>Bulut entegrasyon durumu</p>
+                        </div>
+                    </div>
+
+                    <div id="awsInfo">
+                        <div class="result-detail-item" style="margin-bottom: 8px;">
+                            <div class="label">S3 Bucket</div>
+                            <div class="value" id="awsBucket">Kontrol ediliyor...</div>
+                        </div>
+                        <div class="result-detail-item" style="margin-bottom: 8px;">
+                            <div class="label">Lambda Fonksiyonu</div>
+                            <div class="value" id="awsLambda">Kontrol ediliyor...</div>
+                        </div>
+                        <div class="result-detail-item">
+                            <div class="label">Region</div>
+                            <div class="value" id="awsRegion">--</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- ==================== FOOTER ==================== -->
+    <footer class="footer">
+        <div class="container">
+            <p>BP3 - Bulut Bilisim Projesi &copy; 2026</p>
+            <div class="tech-stack">
+                <span class="tech-badge">Python / Scikit-learn</span>
+                <span class="tech-badge">TensorFlow / Keras</span>
+                <span class="tech-badge">Java / Weka</span>
+                <span class="tech-badge">Node.js / Express</span>
+                <span class="tech-badge">AWS S3 + Lambda</span>
+            </div>
+        </div>
+    </footer>
+
+    <!-- Toast Container -->
+    <div class="toast-container" id="toastContainer"></div>
+
+    <script src="/js/app.js"></script>
+</body>
+</html>
